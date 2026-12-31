@@ -17,7 +17,7 @@ Zero-dependency offline cryptographic verifier & daily RFC-6962 SHA-256 Merkle t
 Verify any live JSON Evidence Pack directly:
 
 ```bash
-python3 firmpower_verify.py --url "https://fp-proxy.ops-64b.workers.dev/api/v1/evidence.json?key=aipi:418"
+python3 firmpower_verify.py --url "https://firmpower.org/api/v1/evidence.json?key=aipi:418"
 ```
 
 Verify the latest daily Merkle root offline:
@@ -30,7 +30,7 @@ Full OpenSSL RFC 3161 certificate chain verification (optional, using FreeTSA ro
 
 ```bash
 python3 firmpower_verify.py \
-  --url "https://fp-proxy.ops-64b.workers.dev/api/v1/evidence.json?key=aipi:418" \
+  --url "https://firmpower.org/api/v1/evidence.json?key=aipi:418" \
   --ca-file cacert.pem \
   --untrusted tsa.crt
 ```

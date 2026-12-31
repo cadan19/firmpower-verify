@@ -2,9 +2,10 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
-const FEED_URL =
-  process.env.FIRMPOWER_MERKLE_FEED_URL ||
-  "https://fp-proxy.ops-64b.workers.dev/api/v1/merkle-feed.json";
+const FEED_URLS = [
+  process.env.FIRMPOWER_MERKLE_FEED_URL || "https://firmpower.org/api/v1/merkle-feed.json",
+  "https://fp-proxy.ops-64b.workers.dev/api/v1/merkle-feed.json",
+];
 
 function sha256(buf) {
   return crypto.createHash("sha256").update(buf).digest();
@@ -28,17 +29,30 @@ function computeMerkleRoot(hashes) {
   return level[0].toString("hex");
 }
 
-async function main() {
-  const res = await fetch(FEED_URL, {
-    headers: {
-      Accept: "application/json",
-      "User-Agent": "firmpower-verify-merkle-bot/1.0 (+https://firmpower.org)",
-    },
-  });
-  if (!res.ok) {
-    throw new Error(`Merkle feed HTTP ${res.status}: ${await res.text()}`);
+async function fetchMerkleFeed() {
+  let lastErr = null;
+  for (const url of FEED_URLS) {
+    try {
+      const res = await fetch(url, {
+        headers: {
+          Accept: "application/json",
+          "User-Agent": "firmpower-verify-merkle-bot/1.0 (+https://firmpower.org)",
+        },
+      });
+      if (res.ok) {
+        const ct = (res.headers.get("content-type") || "").toLowerCase();
+        if (ct.includes("json")) return { feed: await res.json(), usedUrl: url };
+      }
+      lastErr = new Error(`Merkle feed HTTP ${res.status} from ${url}`);
+    } catch (e) {
+      lastErr = e;
+    }
   }
-  const feed = await res.json();
+  throw lastErr || new Error("Failed to fetch Merkle feed");
+}
+
+async function main() {
+  const { feed } = await fetchMerkleFeed();
   const leaves = Array.isArray(feed.leaves) ? feed.leaves : [];
   if (leaves.length === 0) {
     throw new Error("Merkle feed returned 0 leaves — aborting transparency root commit.");
@@ -57,7 +71,7 @@ async function main() {
     suite: "Firm Power Suite (firmpower.org · aipowerindex.energy · bess.report)",
     date_utc: today,
     generated_utc: new Date().toISOString(),
-    feed_source: FEED_URL,
+    feed_source: "https://firmpower.org/api/v1/merkle-feed.json",
     algorithm: "RFC-6962 SHA-256 (0x00 leaf prefix, 0x01 interior prefix, sorted unique row_hash)",
     leaf_count: allHashes.length,
     site_counts: {
